@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Protocol 8.0: Tri-Force Operations</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Black+Ops+One&display=swap');
+
+        :root {
+            --matrix-green: #00ff41;
+            --dark-bg: #050505;
+            --panel-bg: #111;
+            --red-team: #ff3333;
+            --blue-team: #00ccff;
+        }
+
+        body {
+            background-color: var(--dark-bg);
+            color: var(--matrix-green);
+            font-family: 'Share Tech Mono', monospace;
+            overflow-x: hidden;
+            background-image: 
+                linear-gradient(rgba(0, 10, 0, 0.95), rgba(0, 5, 0, 0.98)),
+                repeating-linear-gradient(0deg, transparent, transparent 1px, #001100 1px, #001100 2px);
+            background-size: cover;
+        }
+
+        /* CRT Scanline Effect */
+        body::before {
+            content: " ";
+            display: block;
+            position: fixed;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 50;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+
+        /* --- SECTION HEADERS --- */
+
+        /* GREEN HEADER (Circuit Board Style) */
+        .header-green {
+            border: 2px solid var(--matrix-green);
+            background: rgba(0, 20, 0, 0.8);
+            position: relative;
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.2);
+            margin-bottom: 2rem;
+            overflow: hidden;
+        }
+        .header-green::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 2px;
+            background: var(--matrix-green);
+            animation: scan-horizontal 3s linear infinite;
+        }
+
+        /* BLUE HEADER (HUD / Shield Style) */
+        .header-blue {
+            border: 2px solid var(--blue-team);
+            background: rgba(0, 10, 20, 0.8);
+            position: relative;
+            box-shadow: 0 0 20px rgba(0, 204, 255, 0.3);
+            border-radius: 10px 10px 0 0;
+            margin-bottom: 2rem;
+            border-bottom: 4px solid var(--blue-team);
+        }
+        .header-blue .scanner-line {
+            height: 100%; width: 2px; background: var(--blue-team);
+            position: absolute; top: 0; left: 0;
+            opacity: 0.5;
+            animation: radar-sweep 4s ease-in-out infinite alternate;
+        }
+
+        /* RED HEADER (Hazard / Glitch Style) */
+        .header-red {
+            border: 2px solid var(--red-team);
+            background: rgba(20, 0, 0, 0.8);
+            position: relative;
+            box-shadow: 0 0 20px rgba(255, 51, 51, 0.3);
+            margin-bottom: 2rem;
+            clip-path: polygon(0 0, 95% 0, 100% 15%, 100% 100%, 5% 100%, 0 85%);
+        }
+        .header-red h2 {
+            animation: glitch-anim 3s infinite alternate-reverse;
+        }
+
+        /* --- CARD STYLING --- */
+        .hacker-border {
+            border: 1px solid rgba(255,255,255,0.1);
+            background: rgba(13, 13, 13, 0.95);
+            transition: all 0.3s ease;
+        }
+        
+        .hacker-border.green-card { border-left: 4px solid var(--matrix-green); }
+        .hacker-border.green-card:hover { box-shadow: 0 0 15px var(--matrix-green); transform: translateY(-5px); border-color: var(--matrix-green); }
+        
+        .hacker-border.blue-card { border-left: 4px solid var(--blue-team); }
+        .hacker-border.blue-card:hover { box-shadow: 0 0 15px var(--blue-team); transform: translateY(-5px); border-color: var(--blue-team); }
+        
+        .hacker-border.red-card { border-left: 4px solid var(--red-team); }
+        .hacker-border.red-card:hover { box-shadow: 0 0 15px var(--red-team); transform: translateY(-5px); border-color: var(--red-team); }
+
+        /* BUTTONS */
+        .access-btn {
+            width: 100%; padding: 8px; margin-top: auto;
+            border: 1px solid; text-transform: uppercase; letter-spacing: 1px;
+            transition: all 0.2s; font-weight: bold; font-size: 0.8rem;
+            background: rgba(0,0,0,0.5);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .green-card .access-btn { border-color: var(--matrix-green); color: var(--matrix-green); }
+        .green-card .access-btn:hover { background: var(--matrix-green); color: black; }
+        
+        .blue-card .access-btn { border-color: var(--blue-team); color: var(--blue-team); }
+        .blue-card .access-btn:hover { background: var(--blue-team); color: black; }
+        
+        .red-card .access-btn { border-color: var(--red-team); color: var(--red-team); }
+        .red-card .access-btn:hover { background: var(--red-team); color: black; }
+
+        /* ANIMATIONS */
+        @keyframes scan-horizontal { 0% { top: 0; opacity: 0; } 50% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+        @keyframes radar-sweep { 0% { left: 0%; opacity: 0; } 50% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
+        @keyframes glitch-anim {
+            0% { transform: translate(0); }
+            2% { transform: translate(-2px, 2px); }
+            4% { transform: translate(2px, -2px); }
+            6% { transform: translate(0); }
+            100% { transform: translate(0); }
+        }
+
+        .section-hidden { display: none; }
+        
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #050505; }
+        ::-webkit-scrollbar-thumb { background: #333; }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 pb-32">
+
+    <!-- Main Title -->
+    <header class="mb-16 text-center relative z-10">
+        <h1 class="text-5xl md:text-8xl font-bold mb-4 uppercase tracking-[0.1em] font-['Black_Ops_One'] text-transparent bg-clip-text bg-gradient-to-b from-white to-gray-600 drop-shadow-[0_0_10px_rgba(255,255,255,0.5)]">
+            CYBER<span class="text-green-500">OPS</span> CENTER
+        </h1>
+        <div class="max-w-xl mx-auto flex items-center justify-center gap-4 text-xs font-mono opacity-70">
+            <span>PROTOCOL 8.0</span>
+            <span>//</span>
+            <span>AUTHORIZED ACCESS ONLY</span>
+            <span>//</span>
+            <span id="system-time">LOADING...</span>
+        </div>
+    </header>
+
+    <!-- Search Control (Sticky) -->
+    <div class="sticky top-4 z-40 mb-12 max-w-4xl mx-auto backdrop-blur-md bg-black/60 border border-white/20 p-2 rounded-full shadow-2xl">
+        <div class="relative flex items-center">
+            <span class="pl-4 text-green-500 font-bold">></span>
+            <input type="text" id="searchInput" placeholder="SEARCH DATABASE (Example: 'Wifi', 'Forensics', 'Exploit')..." 
+                   class="w-full bg-transparent border-none p-3 text-green-400 focus:outline-none focus:ring-0 font-mono text-lg placeholder-gray-700">
+            <button id="resetBtn" class="bg-gray-800 hover:bg-gray-700 text-xs text-white px-4 py-2 rounded-full mr-2 transition-colors uppercase font-bold">
+                Reset
+            </button>
+        </div>
+    </div>
+
+    <!-- 1. INFRASTRUCTURE & LABS (GREEN) -->
+    <section id="section-green" class="max-w-[1600px] mx-auto mb-24 relative z-10">
+        
+        <!-- VISUAL HEADER: GREEN -->
+        <div class="header-green p-8 md:p-12 flex flex-col md:flex-row gap-8 items-center md:items-start">
+            <div class="text-6xl md:text-8xl text-green-900 font-['Black_Ops_One'] opacity-50 select-none hidden md:block">01</div>
+            <div class="flex-1">
+                <h2 class="text-3xl md:text-5xl font-bold text-[#00ff41] mb-2 tracking-widest font-['Black_Ops_One']">INFRASTRUCTURE & LABS</h2>
+                <div class="font-mono text-xs text-green-300 mb-6 border-b border-green-800 pb-2 tracking-widest">
+                    CAPABILITIES: VIRTUALIZATION // NETWORKING // CRYPTOGRAPHY // SCRIPTING
+                </div>
+                <p class="text-gray-300 leading-relaxed max-w-3xl text-sm md:text-base border-l-2 border-green-600 pl-4">
+                    <strong class="text-[#00ff41]">DAS FUNDAMENT DER OPERATION.</strong><br>
+                    Bevor man Systeme angreifen oder verteidigen kann, muss man verstehen, wie sie gebaut sind. 
+                    Diese Sektion befasst sich mit dem Aufbau sicherer, isolierter Laborumgebungen (Sandboxes), 
+                    dem Verständnis von Verschlüsselungsprotokollen und der Beherrschung von Netzwerkarchitekturen.
+                    Hier werden die Werkzeuge geschmiedet, die in den roten und blauen Sektionen zum Einsatz kommen.
+                </p>
+            </div>
+            <div class="md:w-48 text-right hidden md:block">
+                <div class="w-full h-24 border border-green-900 bg-black p-2 font-mono text-[10px] text-green-600 leading-none overflow-hidden opacity-70">
+                    SYSTEM_CHECK... OK<br>
+                    VM_HOST... ONLINE<br>
+                    NET_BRIDGE... ACTIVE<br>
+                    VPN_TUNNEL... ENCRYPTED
+                </div>
+            </div>
+        </div>
+
+        <!-- GRID: GREEN -->
+        <div id="grid-green" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 px-4"></div>
+    </section>
+
+
+    <!-- 2. BLUE TEAM (BLUE) -->
+    <section id="section-blue" class="max-w-[1600px] mx-auto mb-24 relative z-10">
+        
+        <!-- VISUAL HEADER: BLUE -->
+        <div class="header-blue p-8 md:p-12 flex flex-col md:flex-row gap-8 items-center md:items-start">
+            <div class="scanner-line"></div>
+            <div class="text-6xl md:text-8xl text-blue-900 font-['Black_Ops_One'] opacity-50 select-none hidden md:block">02</div>
+            <div class="flex-1">
+                <h2 class="text-3xl md:text-5xl font-bold text-[#00ccff] mb-2 tracking-widest font-['Black_Ops_One']">BLUE TEAM // DEFENSE</h2>
+                <div class="font-mono text-xs text-blue-300 mb-6 border-b border-blue-900 pb-2 tracking-widest">
+                    CAPABILITIES: THREAT HUNTING // FORENSICS // HARDENING // MONITORING
+                </div>
+                <p class="text-gray-300 leading-relaxed max-w-3xl text-sm md:text-base border-l-2 border-blue-500 pl-4">
+                    <strong class="text-[#00ccff]">SCHILD UND ANALYSE.</strong><br>
+                    Das Blue Team ist die erste und letzte Verteidigungslinie. Ihre Aufgabe ist es nicht nur, Angriffe abzuwehren, 
+                    sondern sie proaktiv zu erkennen (Detection), Spuren zu sichern (Forensik) und Systeme so zu härten, 
+                    dass Eindringlinge scheitern. Sie nutzen Deep Packet Inspection, SIEM-Systeme und Verhaltensanalyse, 
+                    um Anomalien im Rauschen des Netzwerks zu finden.
+                </p>
+            </div>
+             <div class="md:w-32 flex justify-center items-center">
+                <div class="w-20 h-20 border-4 border-blue-500 rounded-full flex items-center justify-center animate-pulse">
+                    <div class="w-12 h-12 bg-blue-500 rounded-full opacity-50"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- GRID: BLUE -->
+        <div id="grid-blue" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 px-4"></div>
+    </section>
+
+
+    <!-- 3. RED TEAM (RED) -->
+    <section id="section-red" class="max-w-[1600px] mx-auto mb-32 relative z-10">
+        
+        <!-- VISUAL HEADER: RED -->
+        <div class="header-red p-8 md:p-12 flex flex-col md:flex-row gap-8 items-center md:items-start">
+            <div class="text-6xl md:text-8xl text-red-900 font-['Black_Ops_One'] opacity-50 select-none hidden md:block">03</div>
+            <div class="flex-1">
+                <h2 class="text-3xl md:text-5xl font-bold text-[#ff3333] mb-2 tracking-widest font-['Black_Ops_One']">RED TEAM // OFFENSE</h2>
+                <div class="font-mono text-xs text-red-300 mb-6 border-b border-red-900 pb-2 tracking-widest">
+                    CAPABILITIES: EXPLOITATION // SOCIAL_ENG // CRACKING // INFILTRATION
+                </div>
+                <p class="text-gray-300 leading-relaxed max-w-3xl text-sm md:text-base border-l-2 border-red-600 pl-4">
+                    <strong class="text-[#ff3333]">ANGRIFF ALS PRÜFUNG.</strong><br>
+                    Das Red Team simuliert den Ernstfall. Sie denken und handeln wie kriminelle Hacker, um Sicherheitslücken zu finden, 
+                    bevor es die echten Angreifer tun. Von der physischen Sicherheit über Social Engineering bis hin zu Zero-Day-Exploits 
+                    und Active Directory Dominanz: Ihr Ziel ist die Kompromittierung des Systems, um dem Blue Team Schwachstellen aufzuzeigen.
+                </p>
+            </div>
+            <div class="md:w-32 hidden md:block">
+                 <div class="text-[#ff3333] text-5xl font-bold animate-bounce">!</div>
+            </div>
+        </div>
+
+        <!-- GRID: RED -->
+        <div id="grid-red" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 px-4"></div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="fixed bottom-0 left-0 w-full bg-black border-t border-gray-800 p-2 z-50 flex justify-between px-6 text-[10px] uppercase tracking-widest text-gray-500">
+        <div>System Status: Operational</div>
+        <div>Encrypted Connection</div>
+    </footer>
+
+    <script>
+        // Set Time
+        setInterval(() => {
+            const now = new Date();
+            document.getElementById('system-time').innerText = now.toISOString().split('T')[1].split('.')[0] + " UTC";
+        }, 1000);
+
+        // DATASETS
+        
+        // 1. INFRASTRUCTURE & LABS
+        const greenProjects = [
+            { id: 1, title: "Home Lab Setup", tool: "VirtualBox / Kali Linux", url: "https://www.kali.org/", desc: "Die Basis: Erstelle eine sichere Sandbox-Umgebung für alle Experimente." },
+            { id: 2, title: "Basic Cryptography", tool: "CyberChef", url: "https://gchq.github.io/CyberChef/", desc: "Das Schweizer Taschenmesser: Daten kodieren, dekodieren und verschlüsseln." },
+            { id: 8, title: "Keylogger Logic", tool: "Python (pynput)", url: "https://pypi.org/project/pynput/", desc: "Verstehe Eingabeüberwachung durch das Schreiben eines eigenen Loggers." },
+            { id: 14, title: "Web App Practice", tool: "OWASP Juice Shop", url: "https://owasp.org/www-project-juice-shop/", desc: "Der modernste 'kaputte' Webshop zum legalen Üben von Angriffen." },
+            { id: 22, title: "Privacy Networks", tool: "Tor Project", url: "https://www.torproject.org/", desc: "Onion Routing: Anonymisierung und Zensurumgehung verstehen." },
+            { id: 29, title: "Cold Storage", tool: "Electrum / Ledger", url: "https://electrum.org/", desc: "Blockchain-Sicherheit: Wie man Private Keys offline generiert." },
+            { id: 30, title: "Invisible Internet", tool: "I2P Project", url: "https://geti2p.net/", desc: "Alternatives Darknet: Versteckte Dienste innerhalb eines geschlossenen Netzes." },
+            { id: 37, title: "Packet Crafting", tool: "Scapy (Python)", url: "https://scapy.net/", desc: "Baue Netzwerkpakete Byte für Byte selbst mit Python." },
+            { id: 46, title: "Rapid Deploy", tool: "Docker", url: "https://www.docker.com/", desc: "Containerisierung: Starte komplexe Angriffsszenarien in Sekunden." },
+            { id: 59, title: "Secure Routing", tool: "WireGuard", url: "https://www.wireguard.com/", desc: "Modernes VPN: Aufbau verschlüsselter Tunnel zwischen Infrastrukturen." }
+        ];
+
+        // 2. BLUE TEAM (DEFENSE)
+        const blueProjects = [
+            { id: 6, title: "Deep Packet Inspection", tool: "Wireshark", url: "https://www.wireshark.org/", desc: "Das Mikroskop für das Netzwerk: Analysiere jedes Bit im Kabel." },
+            { id: 9, title: "Honeypot Trap", tool: "T-Pot / Cowrie", url: "https://github.com/telekom-security/tpotce", desc: "Stelle Fallen auf, um Angreifer anzulocken und zu studieren." },
+            { id: 10, title: "Digital Forensics", tool: "Autopsy", url: "https://www.autopsy.com/", desc: "Spurensicherung: Rekonstruiere Vorfälle von Festplatten-Images." },
+            { id: 11, title: "Enterprise Firewall", tool: "pfSense / OPNsense", url: "https://opnsense.org/", desc: "Regelwerke, VPNs und Traffic Shaping für das Netzwerk." },
+            { id: 12, title: "Malware Reverse Eng", tool: "Ghidra", url: "https://ghidra-sre.org/", desc: "Binäranalyse: Verstehe Code ohne den Quelltext zu haben." },
+            { id: 13, title: "2FA Implementation", tool: "Google Auth API", url: "https://github.com/google/google-authenticator", desc: "Absicherung von Logins durch Time-based One Time Passwords." },
+            { id: 15, title: "SIEM & Logging", tool: "Wazuh", url: "https://wazuh.com/", desc: "Zentrale Überwachung: Log-Analyse und automatische Alarmierung." },
+            { id: 16, title: "Intrusion Detection", tool: "Snort / Suricata", url: "https://www.snort.org/", desc: "Der Wachhund: Erkennt Angriffe anhand von Signaturen in Echtzeit." },
+            { id: 17, title: "Threat Hunting", tool: "YARA Rules", url: "https://virustotal.github.io/yara/", desc: "Erstelle eigene Regeln, um Malware-Familien zu identifizieren." },
+            { id: 20, title: "Zero Trust / mTLS", tool: "OpenSSL / Nginx", url: "https://nginx.org/en/docs/http/ngx_http_ssl_module.html", desc: "Gegenseitige Authentifizierung: Vertraue niemandem, prüfe alles." },
+            { id: 21, title: "Auto Sandboxing", tool: "Cuckoo Sandbox", url: "https://cuckoosandbox.org/", desc: "Detoniere Malware in einer sicheren VM und beobachte das Verhalten." },
+            { id: 23, title: "Distributed Honeypots", tool: "Modern Honey Net", url: "https://github.com/pwnlandia/mhn", desc: "Globales Netzwerk aus Sensoren zur Erfassung von Angriffswellen." },
+            { id: 26, title: "Interactive Analysis", tool: "Any.Run", url: "https://any.run/", desc: "Online-Sandbox: Interagiere live mit Malware während sie läuft." },
+            { id: 27, title: "Disk Encryption", tool: "Veracrypt", url: "https://www.veracrypt.fr/", desc: "Datenschutz: Verschlüssele Container oder ganze Partitionen." },
+            { id: 28, title: "Network Metadata", tool: "Zeek", url: "https://zeek.org/", desc: "Verhaltensanalyse: Finde Anomalien jenseits von Signaturen." },
+            { id: 31, title: "Secure Messenger", tool: "Signal Protocol", url: "https://signal.org/docs/", desc: "Double Ratchet: Perfekte Forward Secrecy für Kommunikation." },
+            { id: 32, title: "Rootkit Hunting", tool: "Chkrootkit", url: "http://www.chkrootkit.org/", desc: "Finde Prozesse, die sich vor dem Betriebssystem verstecken." },
+            { id: 35, title: "Public Key Infra", tool: "EJBCA", url: "https://www.ejbca.org/", desc: "Baue ein eigenes Trust Center (CA) für Zertifikate." },
+            { id: 39, title: "AI Threat Detect", tool: "Scikit-learn", url: "https://jupyter.org/", desc: "Machine Learning: Trainiere Modelle auf normalen Traffic." },
+            { id: 40, title: "Firmware Analysis", tool: "Binwalk", url: "https://github.com/ReFirmLabs/binwalk", desc: "IoT Security: Entpacke Firmware und finde Hardcoded Secrets." },
+            { id: 41, title: "Adversary Tactics", tool: "MITRE ATT&CK", url: "https://attack.mitre.org/", desc: "Wissensdatenbank: Lerne, wie echte APT-Gruppen vorgehen." },
+            { id: 42, title: "Industrial Security", tool: "ScadaBR", url: "https://www.scadabr.org.br/", desc: "OT Security: Schütze Fabriken und kritische Infrastruktur." },
+            { id: 47, title: "De-Obfuscation", tool: "JSDetox", url: "https://gchq.github.io/CyberChef/", desc: "Mache unlesbaren Schadcode wieder lesbar." },
+            { id: 48, title: "Memory Forensics", tool: "Volatility", url: "https://www.volatilityfoundation.org/", desc: "RAM-Analyse: Finde Passwörter und Malware im Arbeitsspeicher." },
+            { id: 49, title: "OS Hardening", tool: "AppArmor / SELinux", url: "https://gitlab.com/apparmor", desc: "Mandatory Access Control: Begrenze den Schaden bei Einbrüchen." },
+            { id: 50, title: "Binary Ninja", tool: "Radare2", url: "https://rada.re/n/", desc: "Advanced Reversing auf der Kommandozeile." },
+            { id: 51, title: "Cloud Auditing", tool: "Prowler", url: "https://github.com/prowler-cloud/prowler", desc: "Cloud Security: Finde Fehlkonfigurationen in AWS/Azure." },
+            { id: 55, title: "Container Scan", tool: "Trivy", url: "https://github.com/aquasecurity/trivy", desc: "Finde CVEs in Docker-Containern vor dem Deployment." },
+            { id: 59, title: "Supply Chain", tool: "Dependency-Track", url: "https://dependencytrack.org/", desc: "SBOM Monitoring: Überwache Bibliotheken auf Schwachstellen." }
+        ];
+
+        // 3. RED TEAM (OFFENSIVE)
+        const redProjects = [
+            { id: 3, title: "Password Cracking", tool: "John the Ripper", url: "https://www.openwall.com/john/", desc: "Brute Force: Teste die Stärke von Passwort-Hashes." },
+            { id: 4, title: "WiFi Attack", tool: "Aircrack-ng", url: "https://www.aircrack-ng.org/", desc: "WLAN Security: WPA2 Handshakes abfangen und knacken." },
+            { id: 5, title: "Network Mapping", tool: "Nmap", url: "https://nmap.org/", desc: "Reconnaissance: Finde offene Ports und Dienste im Zielnetz." },
+            { id: 7, title: "Phishing Camp", tool: "GoPhish", url: "https://getgophish.com/", desc: "Social Engineering: Simuliere E-Mail-Angriffe auf Mitarbeiter." },
+            { id: 18, title: "Vuln Scanning", tool: "OpenVAS", url: "https://www.greenbone.net/", desc: "Automatisierung: Finde bekannte CVEs in tausenden Systemen." },
+            { id: 19, title: "MITM Attacks", tool: "Ettercap (Lab)", url: "https://www.ettercap-project.org/", desc: "ARP Spoofing: Leite Traffic um und lies unverschlüsselte Daten." },
+            { id: 24, title: "GPU Cracking", tool: "Hashcat", url: "https://hashcat.net/hashcat/", desc: "High Performance: Nutze Grafikkarten für Milliarden Hashes/Sek." },
+            { id: 25, title: "Exploit Framework", tool: "Metasploit", url: "https://www.metasploit.com/", desc: "Der Standard: Nutze vorgefertigte Exploits und Payloads." },
+            { id: 33, title: "OSINT Scraping", tool: "Python / Maltego", url: "https://www.maltego.com/", desc: "Recon: Sammle öffentlich verfügbare Daten über Ziele." },
+            { id: 34, title: "Stress Testing", tool: "Hping3", url: "https://linux.die.net/man/8/hping3", desc: "Packet Generator: Teste Firewalls und DoS-Resilienz." },
+            { id: 36, title: "Vuln Research", tool: "Exploit-DB", url: "https://www.exploit-db.com/", desc: "Datenbank: Studiere Proof-of-Concepts für Sicherheitslücken." },
+            { id: 38, title: "Smart Contract", tool: "Mythril", url: "https://github.com/ConsenSys/mythril", desc: "Blockchain Hacking: Finde Fehler in Ethereum Code." },
+            { id: 43, title: "Side Channel", tool: "ChipWhisperer", url: "https://www.newae.com/chipwhisperer", desc: "Hardware Hacking: Breche Krypto durch Stromverbrauchsmessung." },
+            { id: 45, title: "Internet Scan", tool: "Shodan CLI", url: "https://cli.shodan.io/", desc: "Suche nach ungeschützten Geräten im weltweiten Netz." },
+            { id: 52, title: "AD Path Hunting", tool: "BloodHound", url: "https://github.com/BloodHoundAD/BloodHound", desc: "Active Directory: Visualisiere den kürzesten Weg zum Domain Admin." },
+            { id: 53, title: "Mobile Audit", tool: "MobSF", url: "https://github.com/MobSF/Mobile-Security-Framework-MobSF", desc: "App Security: Analysiere Android/iOS Apps auf Schwachstellen." },
+            { id: 54, title: "API Hacking", tool: "Kiterunner", url: "https://github.com/assetnote/kiterunner", desc: "Finde versteckte und undokumentierte API-Endpunkte." },
+            { id: 56, title: "Auto Fuzzing", tool: "AFL++", url: "https://github.com/AFLplusplus/AFLplusplus", desc: "Software Testing: Bringe Programme durch randomisierten Input zum Absturz." },
+            { id: 58, title: "Kubernetes Hack", tool: "Kube-hunter", url: "https://github.com/aquasecurity/kube-hunter", desc: "Cloud Native: Penetrationstest für K8s Cluster." },
+            { id: 60, title: "Adversary Sim", tool: "Caldera", url: "https://caldera.mitre.org/", desc: "Red Teaming Automation: Simuliere komplette Angriffsabläufe." }
+        ];
+
+        // Function to Create Cards
+        function createCard(project, type) {
+            const card = document.createElement('div');
+            card.className = `hacker-border ${type}-card p-5 flex flex-col h-full relative group bg-[#0d0d0d]`;
+            
+            const btnColor = type === 'green' ? 'text-green-500' : (type === 'blue' ? 'text-blue-500' : 'text-red-500');
+            const hoverBg = type === 'green' ? 'group-hover:bg-green-900/10' : (type === 'blue' ? 'group-hover:bg-blue-900/10' : 'group-hover:bg-red-900/10');
+            
+            card.classList.add(hoverBg);
+
+            card.innerHTML = `
+                <div class="flex justify-between items-start mb-3">
+                    <span class="font-mono text-xl font-bold opacity-30 select-none">#${project.id.toString().padStart(2, '0')}</span>
+                    <div class="h-2 w-2 rounded-full ${type === 'green' ? 'bg-green-500' : (type === 'blue' ? 'bg-blue-500' : 'bg-red-500')} shadow-[0_0_5px_currentColor]"></div>
+                </div>
+                
+                <h3 class="text-xl font-bold mb-1 uppercase tracking-tight text-white group-hover:text-opacity-100 transition-colors">${project.title}</h3>
+                
+                <div class="text-[10px] uppercase tracking-widest mb-3 border-l-2 pl-2 py-1 opacity-70 ${btnColor} font-bold border-opacity-50">
+                    ${project.tool}
+                </div>
+                
+                <p class="text-xs text-gray-400 mb-6 leading-relaxed border-t border-gray-800 pt-3 flex-grow font-sans">
+                    ${project.desc}
+                </p>
+                
+                <a href="${project.url}" target="_blank" rel="noopener noreferrer" class="access-btn">
+                    <span>INITIALIZE</span> 
+                    <span>></span>
+                </a>
+            `;
+            return card;
+        }
+
+        // Render Functions
+        const gridGreen = document.getElementById('grid-green');
+        const gridBlue = document.getElementById('grid-blue');
+        const gridRed = document.getElementById('grid-red');
+
+        const sectionGreen = document.getElementById('section-green');
+        const sectionBlue = document.getElementById('section-blue');
+        const sectionRed = document.getElementById('section-red');
+
+        function renderAll(searchTerm = "") {
+            // Clear Grids
+            gridGreen.innerHTML = '';
+            gridBlue.innerHTML = '';
+            gridRed.innerHTML = '';
+
+            const term = searchTerm.toLowerCase();
+
+            // Filter Helper
+            const filterFn = (p) => p.title.toLowerCase().includes(term) || p.tool.toLowerCase().includes(term) || p.desc.toLowerCase().includes(term);
+
+            // Render Green
+            const gFiltered = greenProjects.filter(filterFn);
+            gFiltered.forEach(p => gridGreen.appendChild(createCard(p, 'green')));
+            sectionGreen.style.display = (gFiltered.length === 0 && searchTerm !== "") ? 'none' : 'block';
+
+            // Render Blue
+            const bFiltered = blueProjects.filter(filterFn);
+            bFiltered.forEach(p => gridBlue.appendChild(createCard(p, 'blue')));
+            sectionBlue.style.display = (bFiltered.length === 0 && searchTerm !== "") ? 'none' : 'block';
+
+            // Render Red
+            const rFiltered = redProjects.filter(filterFn);
+            rFiltered.forEach(p => gridRed.appendChild(createCard(p, 'red')));
+            sectionRed.style.display = (rFiltered.length === 0 && searchTerm !== "") ? 'none' : 'block';
+        }
+
+        // Init
+        renderAll();
+
+        // Search Listener
+        const searchInput = document.getElementById('searchInput');
+        const resetBtn = document.getElementById('resetBtn');
+
+        searchInput.addEventListener('input', (e) => {
+            renderAll(e.target.value);
+        });
+
+        resetBtn.addEventListener('click', () => {
+            searchInput.value = '';
+            renderAll();
+        });
+
+    </script>
+</body>
+</html>

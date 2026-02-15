@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hacker Tool Arsenal v2.0</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Monaco:wght@400&display=swap');
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: linear-gradient(45deg, #0a0a0a 0%, #1a0033 50%, #000 100%);
+            color: #00ff41;
+            font-family: 'Monaco', monospace;
+            min-height: 100vh;
+            overflow-x: auto;
+            animation: glitch 3s infinite;
+        }
+        
+        @keyframes glitch {
+            0%, 100% { transform: translate(0); }
+            20% { transform: translate(-2px, 2px); }
+            40% { transform: translate(-2px, -2px); }
+            60% { transform: translate(2px, 2px); }
+            80% { transform: translate(2px, -2px); }
+        }
+        
+        .container {
+            max-width: 1400px; margin: 0 auto; padding: 20px;
+        }
+        
+        .header {
+            text-align: center; margin-bottom: 40px; position: relative;
+        }
+        
+        .title {
+            font-family: 'Orbitron', monospace;
+            font-size: 3.5em; font-weight: 900; 
+            background: linear-gradient(45deg, #00ff41, #ff00ff, #00ffff, #ffaa00);
+            background-size: 400% 400%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: rainbow 2s ease infinite, pulse 1.5s ease infinite;
+            text-shadow: 0 0 30px #00ff41;
+            position: relative;
+        }
+        
+        @keyframes rainbow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        
+        .warning {
+            background: rgba(255,0,0,0.1); border: 2px solid #ff0040;
+            border-radius: 10px; padding: 20px; margin: 20px 0;
+            backdrop-filter: blur(10px); box-shadow: 0 0 20px rgba(255,0,0,0.3);
+        }
+        
+        .warning::before {
+            content: "⚠️ LAB-ONLY ⚠️"; color: #ff0040; font-size: 1.5em;
+            display: block; text-align: center; margin-bottom: 10px; font-weight: bold;
+        }
+        
+        .matrix-bg {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: -1; opacity: 0.1;
+        }
+        
+        .table-container {
+            background: rgba(0,0,0,0.8); border-radius: 15px;
+            padding: 30px; border: 2px solid #00ff41; 
+            box-shadow: 0 0 50px rgba(0,255,65,0.5);
+            backdrop-filter: blur(20px);
+        }
+        
+        table { width: 100%; border-collapse: collapse; font-size: 0.95em; }
+        th {
+            background: linear-gradient(90deg, #00ff41, #1aff5a);
+            color: #000; padding: 20px 15px; text-align: left;
+            font-family: 'Orbitron', monospace; font-weight: 700;
+            text-transform: uppercase; letter-spacing: 2px;
+            border-bottom: 3px solid #00cc33;
+        }
+        
+        td {
+            padding: 18px 15px; border-bottom: 1px solid rgba(0,255,65,0.3);
+            transition: all 0.3s ease; position: relative;
+        }
+        
+        tr:hover td {
+            background: rgba(0,255,65,0.1); transform: scale(1.01);
+            box-shadow: 0 5px 15px rgba(0,255,65,0.2);
+        }
+        
+        .tool-name { font-weight: bold; color: #00ffff; font-family: 'Orbitron', sans-serif; }
+        .link-cell a {
+            color: #ff00ff; text-decoration: none; font-family: monospace;
+            padding: 8px 15px; border-radius: 20px;
+            background: linear-gradient(45deg, #ff00ff, #aa00ff);
+            display: inline-block; transition: all 0.3s;
+            box-shadow: 0 0 10px rgba(255,0,255,0.5);
+        }
+        
+        .link-cell a:hover {
+            transform: translateY(-3px); box-shadow: 0 10px 25px rgba(255,0,255,0.8);
+            background: linear-gradient(45deg, #aa00ff, #ff00ff);
+        }
+        
+        .desc-cell { color: #aaffaa; font-size: 0.9em; }
+        .install-cell {
+            background: rgba(0,0,0,0.5); font-family: 'Monaco', monospace;
+            font-size: 0.85em; border-left: 4px solid #00ff41;
+            position: relative;
+        }
+        
+        .install-cell::before {
+            content: "💻"; position: absolute; left: 10px; top: 50%;
+            transform: translateY(-50%); color: #00ff41;
+        }
+        
+        .scanlines::after {
+            content: ''; position: fixed; top: 0; left: 0; width: 100%;
+            height: 100%; background: repeating-linear-gradient(
+                0deg, transparent, transparent 2px, rgba(0,255,65,0.03) 2px, rgba(0,255,65,0.03) 4px
+            ); pointer-events: none; z-index: 1000; animation: scan 0.5s linear infinite;
+        }
+        
+        @keyframes scan {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(100%); }
+        }
+        
+        .footer {
+            text-align: center; margin-top: 40px; padding: 20px;
+            color: #666; font-size: 0.9em; border-top: 1px solid rgba(0,255,65,0.3);
+        }
+    </style>
+</head>
+<body>
+    <canvas class="matrix-bg" id="matrix"></canvas>
+    
+    <div class="container">
+        <div class="header">
+            <h1 class="title">HACKER TOOL ARSENAL v2.0</h1>
+            <div class="warning">
+                <strong>STRICKT LAB-ONLY! AUTORISIERTE TEST-UMGEBUNGEN!</strong><br>
+                Nur für legale Penetrationstests und CTF-Challenges. Kein produktiver Einsatz!
+            </div>
+        </div>
+        
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>🛠️ TOOL</th>
+                        <th>🔗 GITHUB LINK</th>
+                        <th>📋 BESCHREIBUNG</th>
+                        <th>⚙️ INSTALL</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="tool-name">All-in-One Bomber</td>
+                        <td class="link-cell"><a href="https://github.com/Nocturnal-Compiler/Ultimate-Bomber-Spammer" target="_blank">🚀 CLONE</a></td>
+                        <td class="desc-cell">Menü-basiertes Spam-/Flood-Toolkit für Lab-Tests</td>
+                        <td class="install-cell">
+                            git clone https://github.com/Nocturnal-Compiler/Ultimate-Bomber-Spammer<br>
+                            cd Ultimate-Bomber-Spammer && pip install -r requirements.txt<br>
+                            python bomber.py
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="tool-name">Systemd Backdoor</td>
+                        <td class="link-cell"><a href="https://github.com/MatheuZSecurity/systemd-backdoor" target="_blank">🚀 CLONE</a></td>
+                        <td class="desc-cell">Persistenter Remote-Zugriff via systemd-Service</td>
+                        <td class="install-cell">
+                            git clone https://github.com/MatheuZSecurity/systemd-backdoor<br>
+                            chmod +x install.sh && sudo ./install.sh
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="tool-name">RingReaper</td>
+                        <td class="link-cell"><a href="https://github.com/MatheuZSecurity/RingReaper" target="_blank">🚀 CLONE</a></td>
+                        <td class="desc-cell">Rootkit für EDR-Evasion + Agent-Server</td>
+                        <td class="install-cell">git clone https://github.com/MatheuZSecurity/RingReaper && make && sudo make install</td>
+                    </tr>
+                    <tr>
+                        <td class="tool-name">Zirikatu v0.2</td>
+                        <td class="link-cell"><a href="https://github.com/pasahitz/zirikatu" target="_blank">🚀 CLONE</a></td>
+                        <td class="desc-cell">FUD Metasploit-Payload Generator</td>
+                        <td class="install-cell">git clone https://github.com/pasahitz/zirikatu && chmod +x zirikatu.sh && ./zirikatu.sh</td>
+                    </tr>
+                    <tr>
+                        <td class="tool-name">Maddox Engine</td>
+                        <td class="link-cell"><a href="https://github.com/corybill/maddox" target="_blank">🚀 CLONE</a></td>
+                        <td class="desc-cell">Device/Server Fingerprinting Engine</td>
+                        <td class="install-cell">git clone https://github.com/corybill/maddox && pip3 install -r requirements.txt && python maddox.py</td>
+                    </tr>
+                    <tr>
+                        <td class="tool-name">NetExec</td>
+                        <td class="link-cell"><a href="https://github.com/Pennyw0rth/NetExec" target="_blank">🚀 CLONE</a></td>
+                        <td class="desc-cell">Netzwerk-Execution (SMB/SSH/RDP)</td>
+                        <td class="install-cell">pipx install netexec <strong>OR</strong> git clone --recursive https://github.com/Pennyw0rth/NetExec</td>
+                    </tr>
+                    <tr>
+                        <td class="tool-name">Recon-NG</td>
+                        <td class="link-cell"><a href="https://github.com/lanmaster53/recon-ng" target="_blank">🚀 CLONE</a></td>
+                        <td class="desc-cell">Modulares OSINT Framework</td>
+                        <td class="install-cell">sudo apt install recon-ng <strong>OR</strong> git clone && pip3 install -r REQUIREMENTS</td>
+                    </tr>
+                    <tr>
+                        <td class="tool-name">Reyna 2.0</td>
+                        <td class="link-cell"><a href="https://github.com/naimkowshik/reyna" target="_blank">🚀 CLONE</a></td>
+                        <td class="desc-cell">Recon/Scanner mit Nmap Integration</td>
+                        <td class="install-cell">git clone https://github.com/naimkowshik/reyna && chmod +x install.sh && ./install.sh</td>
+                    </tr>
+                    <tr>
+                        <td class="tool-name">PenBox</td>
+                        <td class="link-cell"><a href="https://github.com/x3omdax/PenBox" target="_blank">🚀 CLONE</a></td>
+                        <td class="desc-cell">Multi-Tool Pentest Suite</td>
+                        <td class="install-cell">git clone https://github.com/x3omdax/PenBox && chmod +x penbox.sh && ./penbox.sh</td>
+                    </tr>
+                    <tr>
+                        <td class="tool-name">CyberPhish</td>
+                        <td class="link-cell"><a href="https://github.com/Cyber-Dioxide/CyberPhish" target="_blank">🚀 CLONE</a></td>
+                        <td class="desc-cell">Phishing Template Generator</td>
+                        <td class="install-cell">git clone https://github.com/Cyber-Dioxide/CyberPhish && bash cyberphish.sh</td>
+                    </tr>
+                    <tr>
+                        <td class="tool-name">Team Venom</td>
+                        <td class="link-cell"><a href="https://github.com/r00t-3xp10it/venom" target="_blank">🚀 CLONE</a></td>
+                        <td class="desc-cell">C2 Shellcode Generator</td>
+                        <td class="install-cell">git clone https://github.com/r00t-3xp10it/venom && make && ./venom</td>
+                    </tr>
+                    <tr>
+                        <td class="tool-name">AutoRecon</td>
+                        <td class="link-cell"><a href="https://github.com/AutoRecon/AutoRecon" target="_blank">🚀 CLONE</a></td>
+                        <td class="desc-cell">Automatisierte Recon Pipeline</td>
+                        <td class="install-cell">git clone https://github.com/AutoRecon/AutoRecon && pip3 install -r requirements.txt</td>
+                    </tr>
+                    <tr>
+                        <td class="tool-name">Reyna Eye</td>
+                        <td class="link-cell"><a href="https://github.com/naimkowshik/reyna-eye" target="_blank">🚀 CLONE</a></td>
+                        <td class="desc-cell">Leichtgewichtiges Recon Toolkit</td>
+                        <td class="install-cell">git clone https://github.com/naimkowshik/reyna-eye && chmod +x reyna.sh && ./reyna.sh</td>
+                    </tr>
+                    <tr>
+                        <td class="tool-name">Kali-My-Linux</td>
+                        <td class="link-cell"><a href="https://www.kali.org/" target="_blank">🌐 KALI.ORG</a></td>
+                        <td class="desc-cell">Kuratierte Kali Tool Collection</td>
+                        <td class="install-cell">sudo apt update && sudo apt install kali-linux-everything</td>
+                    </tr>
+                    <tr>
+                        <td class="tool-name">Argus</td>
+                        <td class="link-cell"><a href="https://github.com/jasonxtn/Argus" target="_blank">🚀 CLONE</a></td>
+                        <td class="desc-cell">Ultimate Recon/OSINT Toolkit</td>
+                        <td class="install-cell">git clone https://github.com/jasonxtn/Argus && pip install -r requirements.txt</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="footer">
+            <p>Generated for Lab-Testing | CTF-Warrior Edition | <span style="color: #00ff41;">READY TO DEPLOY</span></p>
+        </div>
+    </div>
+
+    <script>
+        // Matrix Rain Effect
+        const canvas = document.getElementById('matrix');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const chars = '01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン'.split('');
+        const fontSize = 14;
+        const columns = canvas.width / fontSize;
+        const drops = Array(Math.floor(columns)).fill(1);
+
+        function draw() {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.fillStyle = '#00ff41';
+            ctx.font = `${fontSize}px monospace`;
+            
+            drops.forEach((y, i) => {
+                const text = chars[Math.floor(Math.random() * chars.length)];
+                ctx.fillText(text, i * fontSize, y * fontSize);
+                
+                if (y * fontSize > canvas.height && Math.random() > 0.975) {
+                    drops[i] = 0;
+                }
+                drops[i]++;
+            });
+        }
+
+        setInterval(draw, 50);
+    </script>
+</body>
+</html>

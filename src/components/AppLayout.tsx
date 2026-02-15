@@ -1,0 +1,1114 @@
+// @ts-nocheck
+"use client";
+
+import React, { useState, useEffect } from 'react';
+import { GeneralInfoPanel } from './GeneralInfoPanel';
+import { ActiveSectionEditor } from './ActiveSectionEditor';
+import { WriteUpPreview } from './WriteUpPreview';
+import { useWriteUp } from '@/hooks/useWriteUp';
+import { Button } from './ui/button';
+import { Eye, Edit3, FileText, Download, Upload, Save, PlusCircle, TerminalSquare, ListChecks, HelpCircle, Languages, KeyRound, FileArchive, Info } from 'lucide-react';
+import { PdfExportModal } from './PdfExportModal';
+import { useToast } from '@/hooks/use-toast';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import type { SectionType, WriteUpSection, WriteUp, Screenshot, AiProcessedSection } from '@/lib/types';
+import { SECTION_TYPES_KEYS, getSectionItemIcon, LOCAL_STORAGE_KEY, createDefaultSection, DEFAULT_SECTIONS_TEMPLATE_KEYS } from '@/lib/constants';
+import { SectionItemCard } from './SectionItemCard';
+import { ScrollArea } from './ui/scroll-area';
+import { format, parseISO } from 'date-fns';
+import { de, enUS } from 'date-fns/locale';
+import { v4 as uuidv4 } from 'uuid';
+import * as pdfjsLib from 'pdfjs-dist';
+
+import { useI18n, useScopedI18n, useCurrentLocale, useChangeLocale } from '@/locales/client';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { processPdf as processPdfWithAIModels, PdfInput, AiPdfParseOutput } from '@/ai/flows/pdf-processor-flow';
+import { extractBasicTextFromPDF } from '../utils/pdfExtractorBasic';
+import { extractTextAndImagesWithPdfJSEnhanced } from '../utils/pdfExtractorEnhanced';
+import ApiKeyConfigModal from './ApiKeyConfigModal';
+import AboutModal from './AboutModal';
+import HelpModal from './HelpModal';
+import { DragDropContext, Droppable, Draggable } from 'react-beautiful-dnd';
+import { AppLayout } from './AppLayout';
+import { ThemeSwitcher } from './ThemeSwitcher';
+import { WriteupLibrary } from './WriteupLibrary';
+import { TemplatesPanel } from './TemplatesPanel';
+import { BookOpen, FileCode, Briefcase } from 'lucide-react';
+import { PortfolioPanel } from './PortfolioPanel';
+import { PwnagotchiSelector } from './PwnagotchiSelector';
+import PortfolioModal from './PortfolioModal';
+
+
+const LEGACY_AI_API_KEY_NAME = 'USER_GOOGLE_AI_API_KEY';
+
+
+if (typeof window !== 'undefined') {
+  if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
+    try {
+      const version = pdfjsLib.version;
+      if (version) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${version}/pdf.worker.mjs`;
+      } else {
+        console.warn("pdfjsLib.version not found, using hardcoded worker version for pdf.js. PDF import may be slow or fail.");
+        pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.mjs`; // Fallback
+      }
+    } catch (e) {
+      console.warn("Could not set pdf.js workerSrc automatically, using hardcoded version. PDF import might be slow or fail.", e);
+      pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.mjs`; // Fallback
+    }
+  }
+}
+
+const AppHeader: React.FC = () => {
+  const { state, dispatch } = useWriteUp();
+  const { toast } = useToast();
+  const { currentView, writeUp } = state;
+  
+  // Reusable button style for header buttons
+  const headerButtonStyle = {
+    borderWidth: 2,
+    borderColor: 'var(--theme-border)',
+    color: 'var(--theme-primary)',
+    backgroundColor: 'var(--theme-bg)',
+    boxShadow: 'var(--theme-glow)',
+    fontWeight: 800,
+    textTransform: 'uppercase' as const,
+    letterSpacing: '0.05em',
+    height: '1.75rem',
+    paddingLeft: '0.375rem',
+    paddingRight: '0.375rem',
+    fontSize: '0.875rem'
+  };
+  
+  const iconStyle = {
+    color: 'var(--theme-primary)',
+    filter: 'drop-shadow(0 0 4px var(--theme-primary))'
+  };
+  const t = useI18n();
+  const th = useScopedI18n('header');
+  const tt = useScopedI18n('toasts');
+  const tPortfolio = useScopedI18n('portfolio');
+  const tai = useScopedI18n('aiConfig');
+  const tDifficulties = useScopedI18n('difficulties');
+  const tOS = useScopedI18n('operatingSystems');
+  const currentLocale = useCurrentLocale();
+  const changeLocale = useChangeLocale();
+  const dateLocale = currentLocale === 'de' ? de : enUS;
+  const tImportDialog = useScopedI18n('importDialog');
+  const tLangDialog = useScopedI18n('languageSwitchDialog');
+  const [showLangDialog, setShowLangDialog] = useState(false);
+  const [pendingLocale, setPendingLocale] = useState<string | null>(null);
+
+  const [isApiKeyModalOpen, setIsApiKeyModalOpen] = useState(false);
+  const [apiKeyConfig, setApiKeyConfig] = useState({ provider: 'gemini', apiKey: '' });
+  const [isAboutOpen, setIsAboutOpen] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [isPortfolioOpen, setIsPortfolioOpen] = useState(false);
+  const [pendingImport, setPendingImport] = useState<any>(null);
+  const [pendingImportType, setPendingImportType] = useState<'json' | 'md' | null>(null);
+  const [showImportDialog, setShowImportDialog] = useState(false);
+  const [isLibraryOpen, setIsLibraryOpen] = useState(false);
+  const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
+
+  useEffect(() => {
+    const savedProvider = localStorage.getItem('aiProvider') || 'gemini';
+    const legacyKey = localStorage.getItem(LEGACY_AI_API_KEY_NAME);
+    const savedEncryptedKey = localStorage.getItem('aiApiKey') || legacyKey || '';
+    if (!localStorage.getItem('aiApiKey') && legacyKey) {
+      localStorage.setItem('aiApiKey', legacyKey);
+      localStorage.removeItem(LEGACY_AI_API_KEY_NAME);
+    }
+    let apiKey = '';
+    try {
+      apiKey = savedEncryptedKey ? atob(savedEncryptedKey) : '';
+    } catch {
+      apiKey = savedEncryptedKey;
+    }
+    setApiKeyConfig({ provider: savedProvider, apiKey });
+  }, [isApiKeyModalOpen]);
+
+  const handleSaveApiKey = ({ provider, apiKey }) => {
+    setApiKeyConfig({ provider, apiKey });
+    setIsApiKeyModalOpen(false);
+  };
+
+  const handleDeleteApiKey = () => {
+    localStorage.removeItem('aiApiKey');
+    localStorage.removeItem('aiProvider');
+    localStorage.removeItem(LEGACY_AI_API_KEY_NAME);
+    setApiKeyConfig({ provider: 'gemini', apiKey: '' });
+    setIsApiKeyModalOpen(false);
+    toast({ title: tai('apiKeyDeletedTitle'), description: tai('apiKeyDeletedDescription') });
+  };
+
+
+  const toggleView = () => {
+    dispatch({ type: 'SET_VIEW', payload: currentView === 'editor' ? 'preview' : 'editor' });
+  };
+
+  const handleExportMd = () => {
+    const sectionsToExport = writeUp.sections.filter(section => !section.isTemplate);
+    const writeUpTitleKey = writeUp.title || 'generalInfo.defaultWriteupTitle';
+    const writeUpTitleText = writeUp.title?.startsWith('generalInfo.') 
+      ? t(writeUpTitleKey as any) 
+      : (writeUp.title || t('generalInfo.defaultWriteupTitle'));
+    const writeUpAuthorKey = writeUp.author || 'generalInfo.defaultAuthor';
+    const writeUpAuthorText = writeUp.author?.startsWith('generalInfo.') 
+      ? t(writeUpAuthorKey as any) 
+      : (writeUp.author || t('generalInfo.defaultAuthor'));
+
+    // Validaciones detalladas
+    if (!writeUpTitleText || !writeUpTitleText.trim()) {
+      toast({ title: tt('error'), description: 'Falta el título del write-up.' });
+      return;
+    }
+    if (!writeUpAuthorText || !writeUpAuthorText.trim()) {
+      toast({ title: tt('error'), description: 'Falta el autor del write-up.' });
+      return;
+    }
+    if (!writeUp.date || !writeUp.date.trim()) {
+      toast({ title: tt('error'), description: 'Falta la fecha del write-up.' });
+      return;
+    }
+    if (sectionsToExport.length === 0 && !writeUp.machineImage) {
+      toast({ title: tt('info'), description: tt('noContentToExportMD') });
+      return;
+    }
+    for (let i = 0; i < sectionsToExport.length; i++) {
+      const sec = sectionsToExport[i];
+      if (!sec.title || !sec.title.trim()) {
+        toast({ title: tt('error'), description: `Falta el título en la sección ${i + 1}.` });
+        return;
+      }
+      if (!sec.content || !sec.content.trim()) {
+        toast({ title: tt('error'), description: `Falta el contenido en la sección "${sec.title}".` });
+        return;
+      }
+    }
+
+    try {
+      let mdContent = '';
+      
+      mdContent += `# ${writeUpTitleText}\n\n`;
+      mdContent += `**${t('generalInfo.author')}:** ${writeUpAuthorText}  \n`;
+      mdContent += `**${t('generalInfo.date')}:** `;
+      if (writeUp.date) {
+        try {
+          mdContent += `${format(parseISO(writeUp.date), "PPP", { locale: dateLocale })}  \n`;
+        } catch {
+          mdContent += `${writeUp.date}  \n`;
+        }
+      } else {
+        mdContent += `${t('generalInfo.selectDate')}  \n`;
+      }
+      
+      const difficultyKey = writeUp.difficulty as keyof ReturnType<typeof useScopedI18n<'difficulties'>>;
+      const osKey = writeUp.os as keyof ReturnType<typeof useScopedI18n<'operatingSystems'>>;
+      
+      mdContent += `**${t('generalInfo.difficulty')}:** ${tDifficulties(difficultyKey) || writeUp.difficulty}  \n`;
+      mdContent += `**${t('generalInfo.os')}:** ${tOS(osKey) || writeUp.os}  \n`;
+      
+      if (writeUp.tags && writeUp.tags.length > 0) {
+        mdContent += `**${t('generalInfo.tags')}:** ${writeUp.tags.join(', ')}  \n`;
+      }
+      
+      mdContent += '\n---\n\n';
+      
+      if (writeUp.machineImage) {
+        mdContent += `## ${t('generalInfo.machineImage')}\n\n`;
+        mdContent += `![${writeUp.machineImage.name}](${writeUp.machineImage.dataUrl})\n\n`;
+        mdContent += `*Imagen: ${writeUp.machineImage.name}*\n\n`;
+      }
+
+      const portfolioProfiles = writeUp.portfolio?.profiles || [];
+      const portfolioCertificates = writeUp.portfolio?.certificates || [];
+      const portfolioCompanies = writeUp.portfolio?.companies || [];
+      const hasPortfolio =
+        portfolioProfiles.some(profile => profile.url?.trim() || profile.label?.trim()) ||
+        portfolioCertificates.some(certificate => certificate.title?.trim()) ||
+        portfolioCompanies.some(company => company.name?.trim());
+
+      if (hasPortfolio) {
+        mdContent += `## ${tPortfolio('title')}\n\n`;
+
+        if (portfolioProfiles.length > 0) {
+          mdContent += `### ${tPortfolio('profilesTitle')}\n\n`;
+          portfolioProfiles.forEach(profile => {
+            const platformLabel = profile.platform === 'Other'
+              ? (profile.label?.trim() || tPortfolio('otherPlatform'))
+              : profile.platform;
+            if (profile.url?.trim()) {
+              mdContent += `- **${platformLabel}:** ${profile.url}\n`;
+            } else if (profile.label?.trim()) {
+              mdContent += `- **${platformLabel}**\n`;
+            }
+          });
+          mdContent += '\n';
+        }
+
+        if (portfolioCertificates.length > 0) {
+          mdContent += `### ${tPortfolio('certificatesTitle')}\n\n`;
+          portfolioCertificates.forEach(certificate => {
+            if (!certificate.title?.trim()) return;
+            const issuerPart = certificate.issuer?.trim() ? ` — ${certificate.issuer}` : '';
+            const yearPart = certificate.year?.trim() ? ` (${certificate.year})` : '';
+            const linkPart = certificate.url?.trim() ? `: ${certificate.url}` : '';
+            mdContent += `- **${certificate.title}**${issuerPart}${yearPart}${linkPart}\n`;
+          });
+          mdContent += '\n';
+        }
+
+        if (portfolioCompanies.length > 0) {
+          mdContent += `### ${tPortfolio('companiesTitle')}\n\n`;
+          portfolioCompanies.forEach(company => {
+            if (!company.name?.trim()) return;
+            const rolePart = company.role?.trim() ? ` — ${company.role}` : '';
+            const websitePart = company.website?.trim() ? ` (${company.website})` : '';
+            mdContent += `- **${company.name}**${rolePart}${websitePart}\n`;
+            if (company.description?.trim()) {
+              mdContent += `  - ${company.description}\n`;
+            }
+          });
+          mdContent += '\n';
+        }
+      }
+      
+      sectionsToExport.forEach((section: WriteUpSection, index: number) => {
+        const sectionTitle = section.isTemplate && section.title?.startsWith('defaultSections.') 
+          ? t(section.title as any) 
+          : section.title;
+        const sectionContent = section.isTemplate && section.content?.startsWith('defaultSectionsContent.') 
+          ? t(section.content as any) 
+          : section.content;
+        
+        mdContent += `## ${sectionTitle}\n\n`;
+        
+        if (section.type === 'pregunta' && section.answer?.trim()) {
+          mdContent += `> **${t('activeSectionEditor.answerToQuestion')}:** ${section.answer}\n\n`;
+        }
+        
+        if (section.type === 'flag' && section.flagValue?.trim()) {
+          mdContent += `> **${t('activeSectionEditor.flagValue')}:** \`${section.flagValue}\`\n\n`;
+        }
+        
+        if (sectionContent?.trim()) {
+          mdContent += `${sectionContent}\n\n`;
+        }
+        
+        if (section.screenshots && section.screenshots.length > 0) {
+          mdContent += `### ${t('activeSectionEditor.screenshots')}\n\n`;
+          section.screenshots.forEach((ss, ssIndex) => {
+            mdContent += `![${ss.name}](${ss.dataUrl})\n`;
+            mdContent += `*Captura ${ssIndex + 1}: ${ss.name}*\n\n`;
+          });
+        }
+        
+        if (index < sectionsToExport.length - 1) {
+          mdContent += '---\n\n';
+        }
+      });
+      
+      const blob = new Blob([mdContent], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      
+      const fileName = (writeUpTitleText || 'writeup')
+        .replace(/[^a-zA-Z0-9\s]/g, '')
+        .replace(/\s+/g, '_')
+        .toLowerCase()
+        .substring(0, 50);
+      
+      link.download = `${fileName}.md`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      
+      toast({ 
+        title: tt('success'), 
+        description: tt('markdownExported') 
+      });
+      
+    } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : String(error);
+      toast({ 
+        title: tt('error'), 
+        description: `Could not export Markdown file.\n${errorMsg}`,
+        variant: "destructive" 
+      });
+    }
+  };
+
+  const mergeSections = (currentSections: WriteUpSection[], importedSections: WriteUpSection[]) => {
+    const userSections = currentSections.filter(s => !s.isTemplate);
+    const importedUserSections = importedSections.filter(s => !s.isTemplate);
+    const normalizedImported = importedUserSections.map(s => ({
+      ...s,
+      id: uuidv4(),
+      isTemplate: false,
+    }));
+    return [...userSections, ...normalizedImported];
+  };
+
+  const handleImportJson = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const importedContent = e.target?.result as string;
+          if (!importedContent) {
+            throw new Error(tt('jsonImportErrorDetails', {errorMessage: "El archivo JSON está vacío o no se pudo leer."}));
+          }
+          const importedData = JSON.parse(importedContent);
+          if (typeof importedData !== 'object' || importedData === null) {
+             throw new Error(tt('jsonImportErrorDetails', {errorMessage: "Formato JSON inválido. El contenido debe ser un objeto."}));
+          }
+          if (importedData.hasOwnProperty('sections')) {
+            if (!Array.isArray(importedData.sections)) {
+               throw new Error(tt('jsonImportErrorDetails', {errorMessage: "Formato JSON inválido. La propiedad 'sections' debe ser un array."}));
+            }
+            setPendingImport(importedData);
+            setPendingImportType('json');
+            setShowImportDialog(true);
+            return;
+          } else {
+             toast({ title: tt('info'), description: tt('jsonNoSectionsToImportNothingToAdd') });
+          }
+        } catch (error) {
+          console.error("Error importing JSON:", error);
+          const errorMessage = error instanceof Error ? error.message : "Formato de archivo JSON incorrecto o corrupto.";
+          toast({ title: tt('jsonImportError'), description: tt('jsonImportErrorDetails', {errorMessage}), variant: "destructive" });
+        }
+      };
+      reader.onerror = () => {
+        toast({ title: tt('error'), description: "No se pudo leer el archivo seleccionado.", variant: "destructive" });
+      };
+      reader.readAsText(file);
+    }
+    if (event.target) event.target.value = '';
+  };
+
+  const handleImportMdFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const markdownContent = e.target?.result as string;
+          if (typeof markdownContent !== 'string') {
+            throw new Error("El contenido del archivo Markdown no es válido.");
+          }
+
+          if (file.name.toLowerCase().endsWith('.txt') && !file.name.toLowerCase().endsWith('.md')) {
+            const sectionTitle = file.name.replace(/\.txt$/i, '').trim() || tt('mdImportDefaultTitle');
+            const importedWriteUp = {
+              title: tt('mdImportDefaultTitle'),
+              author: '',
+              date: '',
+              difficulty: '',
+              os: '',
+              tags: [],
+              machineImage: null,
+              sections: [
+                {
+                  id: uuidv4(),
+                  type: 'notas',
+                  title: sectionTitle,
+                  content: `\`\`\`txt\n${markdownContent}\n\`\`\`\n`,
+                  screenshots: [],
+                  isTemplate: false
+                }
+              ]
+            };
+
+            setPendingImport(importedWriteUp);
+            setPendingImportType('md');
+            setShowImportDialog(true);
+            return;
+          }
+
+          // Parse the markdown content
+          const lines = markdownContent.split('\n');
+          let currentSection: WriteUpSection | null = null;
+          const sections: WriteUpSection[] = [];
+          let writeUpTitle = '';
+          let writeUpAuthor = '';
+          let writeUpDate = '';
+          let writeUpDifficulty = '';
+          let writeUpOS = '';
+          let writeUpTags: string[] = [];
+          let machineImage: { name: string; dataUrl: string } | null = null;
+
+          for (let i = 0; i < lines.length; i++) {
+            const line = lines[i].trim();
+
+            // Parse header information
+            if (i === 0 && line.startsWith('# ')) {
+              writeUpTitle = line.substring(2).trim();
+              continue;
+            }
+
+            // Parse metadata (author, date, difficulty, os, tags)
+            if (line.startsWith('**')) {
+              const metaMatch = line.match(/^\*\*(.+?):\*\*\s*(.+)$/i);
+              if (metaMatch) {
+                const cleanKey = metaMatch[1].replace(/\*/g, '').trim().toLowerCase();
+                const cleanValue = metaMatch[2].replace(/\*/g, '').trim();
+                switch (cleanKey) {
+                  case 'author':
+                  case 'autor':
+                    writeUpAuthor = cleanValue;
+                    break;
+                  case 'date':
+                  case 'fecha': {
+                    // Intentar convertir a ISO
+                    let isoDate = cleanValue;
+                    // Si es formato DD/MM/YYYY o DD-MM-YYYY
+                    const matchDMY = cleanValue.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+                    if (matchDMY) {
+                      isoDate = `${matchDMY[3]}-${matchDMY[2].padStart(2, '0')}-${matchDMY[1].padStart(2, '0')}`;
+                    } else {
+                      // Si es formato MM/DD/YYYY
+                      const matchMDY = cleanValue.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+                      if (matchMDY) {
+                        isoDate = `${matchMDY[3]}-${matchMDY[1].padStart(2, '0')}-${matchMDY[2].padStart(2, '0')}`;
+                      }
+                    }
+                    writeUpDate = isoDate;
+                    break;
+                  }
+                  case 'difficulty':
+                  case 'dificultad':
+                    writeUpDifficulty = cleanValue;
+                    break;
+                  case 'os':
+                  case 's.o.':
+                  case 'operating system':
+                  case 'sistema operativo':
+                    writeUpOS = cleanValue;
+                    break;
+                  case 'tags':
+                    writeUpTags = cleanValue.split(',').map(tag => tag.trim());
+                    break;
+                }
+                continue;
+              }
+            }
+
+            // Parse machine image section (do NOT create a section, assign to machineImage)
+            if (line.match(/^##\s*(Machine Image|Imagen de la Máquina)/i)) {
+              // Look ahead for image markdown
+              let foundImage = false;
+              for (let j = i + 1; j < Math.min(i + 5, lines.length); j++) {
+                const imgLine = lines[j].trim();
+                const match = imgLine.match(/!\[(.*?)\]\((.*?)\)/);
+                if (match) {
+                  machineImage = {
+                    name: match[1],
+                    dataUrl: match[2]
+                  };
+                  foundImage = true;
+                  break;
+                }
+                // Si hay otra sección antes de la imagen, salir
+                if (imgLine.startsWith('## ')) break;
+              }
+              // Saltar las siguientes líneas si se encontró imagen
+              if (foundImage) {
+                i += 1; // Avanzar al menos una línea
+              }
+              continue;
+            }
+
+            // Parse sections (ignorar Machine Image)
+            if (line.startsWith('## ') && !line.match(/^##\s*(Machine Image|Imagen de la Máquina)/i)) {
+              if (currentSection) {
+                sections.push(currentSection);
+              }
+              currentSection = {
+                id: uuidv4(),
+                type: 'notas',
+                title: line.substring(3).trim(),
+                content: '',
+                screenshots: [],
+                isTemplate: false
+              };
+              continue;
+            }
+
+            // Parse answer or flag value
+            if (currentSection && line.startsWith('> **')) {
+              const [key, value] = line.split(':**').map(s => s.trim());
+              const cleanKey = key.replace('> **', '').toLowerCase();
+              const cleanValue = value.replace('**', '').trim();
+
+              if (cleanKey.includes('answer') || cleanKey.includes('respuesta')) {
+                currentSection.type = 'pregunta';
+                currentSection.answer = cleanValue;
+              } else if (cleanKey.includes('flag')) {
+                currentSection.type = 'flag';
+                currentSection.flagValue = cleanValue.replace(/`/g, '');
+              }
+              continue;
+            }
+
+            // Parse screenshots
+            if (currentSection && line.startsWith('![')) {
+              const match = line.match(/!\[(.*?)\]\((.*?)\)/);
+              if (match) {
+                currentSection.screenshots.push({
+                  id: uuidv4(),
+                  name: match[1],
+                  dataUrl: match[2]
+                });
+              }
+              continue;
+            }
+
+            // Add content to current section
+            if (currentSection) {
+              currentSection.content += line + '\n';
+            }
+          }
+
+          // Add the last section
+          if (currentSection) {
+            sections.push(currentSection);
+          }
+
+          // Create the write-up object
+          const importedWriteUp = {
+            title: writeUpTitle || tt('mdImportDefaultTitle'),
+            author: writeUpAuthor,
+            date: writeUpDate,
+            difficulty: writeUpDifficulty,
+            os: writeUpOS,
+            tags: writeUpTags,
+            machineImage: machineImage,
+            sections: sections
+          };
+
+          setPendingImport(importedWriteUp);
+          setPendingImportType('md');
+          setShowImportDialog(true);
+          return;
+        } catch (error) {
+          console.error("Error importing Markdown:", error);
+          const errorMessage = error instanceof Error ? error.message : "No se pudo procesar el archivo Markdown.";
+          toast({ 
+            title: tt('mdImportError'), 
+            description: errorMessage, 
+            variant: "destructive" 
+          });
+        }
+      };
+      reader.onerror = () => {
+        toast({ 
+          title: tt('error'), 
+          description: "No se pudo leer el archivo Markdown seleccionado.", 
+          variant: "destructive" 
+        });
+      };
+      reader.readAsText(file);
+    }
+    if (event.target) event.target.value = '';
+  };
+  
+  const handleExportJsonBackup = () => { 
+    try {
+      const jsonString = JSON.stringify(state.writeUp, null, 2);
+      const blob = new Blob([jsonString], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      const writeUpTitleKey = writeUp.title || 'generalInfo.defaultWriteupTitle';
+      const writeUpTitleText = writeUp.title?.startsWith('generalInfo.') ? t(writeUpTitleKey as any) : (writeUp.title || t('generalInfo.defaultWriteupTitle'));
+      const fileName = (writeUpTitleText).replace(/\s+/g, '_').toLowerCase();
+      link.download = `${fileName}_backup.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast({ title: tt('success'), description: tt('jsonBackupExported') });
+    } catch (error) {
+      console.error("Error exporting JSON backup:", error);
+      toast({ title: tt('error'), description: tt('couldNotExportJsonBackup'), variant: "destructive" });
+    }
+  };
+  
+  const handleNewWriteUp = () => {
+    const hasUserContent = writeUp.sections.some(s => !s.isTemplate) || 
+                           writeUp.title.trim() !== "" || 
+                           writeUp.author.trim() !== "" ||
+                           (writeUp.tags && writeUp.tags.length > 0) ||
+                           writeUp.machineImage;
+
+    if (hasUserContent) {
+        dispatch({ type: 'RESET_WRITEUP' });
+        toast({ title: tt('success'), description: tt('newWriteupCreated') });
+    } else {
+        dispatch({ type: 'RESET_WRITEUP' });
+        toast({ title: tt('success'), description: tt('newWriteupCreated') });
+    }
+  };
+
+  const handleSaveProgress = () => {
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state.writeUp));
+      toast({ title: tt('progressSaved'), description: tt('progressSavedDetails') });
+      dispatch({ type: 'SET_IS_DIRTY', payload: false }); 
+    } catch (error) {
+      console.error("Error saving progress to localStorage:", error);
+      toast({ title: tt('errorSavingProgress'), description: tt('couldNotSaveProgress'), variant: "destructive" });
+    }
+  };
+
+  const handleLocaleChange = () => {
+    const targetLocale = currentLocale === 'de' ? 'en' : 'de';
+    setPendingLocale(targetLocale);
+    setShowLangDialog(true);
+  };
+
+  const confirmLocaleChange = () => {
+    if (pendingLocale) {
+      changeLocale(pendingLocale);
+      setShowLangDialog(false);
+      setPendingLocale(null);
+    }
+  };
+
+  const cancelLocaleChange = () => {
+    setShowLangDialog(false);
+    setPendingLocale(null);
+  };
+
+  // Normaliza isTemplate en todas las secciones importadas
+  const normalizeSections = (sections: WriteUpSection[]) => {
+    const templateTitles = new Set(DEFAULT_SECTIONS_TEMPLATE_KEYS.map(t => `defaultSections.${t.titleKey}`));
+    return sections.map(s => {
+      if (templateTitles.has(s.title)) {
+        return { ...s, isTemplate: true };
+      } else {
+        return { ...s, isTemplate: false };
+      }
+    });
+  };
+
+  // Handler para el modal de importación
+  const handleImportDialogAction = (action: 'merge' | 'replace') => {
+    if (!pendingImport) return;
+    let importedData = pendingImportType === 'json' ? { ...pendingImport } : { ...pendingImport };
+    importedData.sections = importedData.sections || [];
+    importedData.sections = normalizeSections(importedData.sections);
+    const templateSections = DEFAULT_SECTIONS_TEMPLATE_KEYS.map(sec => ({
+      id: uuidv4(),
+      type: sec.type,
+      title: `defaultSections.${sec.titleKey}`,
+      content: `defaultSectionsContent.${sec.contentKey}`,
+      screenshots: [],
+      isTemplate: true,
+    }));
+    if (action === 'merge') {
+      const currentSections = state.writeUp.sections || [];
+      const normalizedCurrent = normalizeSections(currentSections);
+      const mergedUserSections = mergeSections(normalizedCurrent, importedData.sections);
+      importedData.sections = [
+        ...mergedUserSections,
+        ...templateSections
+      ];
+      importedData.title = state.writeUp.title;
+      importedData.author = state.writeUp.author;
+      importedData.date = state.writeUp.date;
+      importedData.difficulty = state.writeUp.difficulty;
+      importedData.os = state.writeUp.os;
+      importedData.tags = state.writeUp.tags;
+      importedData.machineImage = state.writeUp.machineImage;
+      dispatch({ type: 'LOAD_WRITEUP', payload: importedData });
+      toast({ title: tt('success'), description: tt('jsonSectionsImported') });
+    } else {
+      importedData.sections = [
+        ...importedData.sections.filter(s => !s.isTemplate),
+        ...templateSections
+      ];
+      dispatch({ type: 'LOAD_WRITEUP', payload: importedData });
+      toast({ title: tt('success'), description: tt('jsonSectionsImported') });
+    }
+    setPendingImport(null);
+    setPendingImportType(null);
+    setShowImportDialog(false);
+  };
+
+  return (
+    <header className="flex flex-row items-start p-1 sm:p-2 border-b-4 border-l-4 border-r-4 bg-background sticky top-0 z-10" style={{ borderColor: 'var(--theme-border)' }}>
+      <div className="flex flex-col items-start mb-1 sm:mb-0">
+        <div className="flex items-center">
+          <TerminalSquare className="h-8 w-8 sm:h-8 sm:w-8 text-foreground mr-1 sm:mr-2" />
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground whitespace-nowrap">
+            <span>{t('appTitle')} {'>'}</span><span className="blinking-cursor">_</span>
+          </h1>
+        </div>
+        <PwnagotchiSelector />
+      </div>
+      <div className="flex flex-col gap-y-4 ml-12 w-full max-w-[calc(100%-350px)]">
+        <div className="flex flex-wrap gap-x-2 gap-y-1">
+          {/* Fila superior: Nuevo, Guardar, Vista Previa/Editor, Exportar MD, Exportar PDF, API Key, Acerca de */}
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button 
+                size="sm" 
+                style={{
+                  borderWidth: 2,
+                  borderColor: 'var(--theme-border)',
+                  color: 'var(--theme-primary)',
+                  backgroundColor: 'var(--theme-bg)',
+                  boxShadow: 'var(--theme-glow)',
+                  fontWeight: 800,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  height: '1.75rem',
+                  paddingLeft: '0.5rem',
+                  paddingRight: '0.5rem',
+                  fontSize: '0.75rem'
+                }}
+              >
+                <PlusCircle className="mr-1 h-3.5 w-3.5" style={{ color: 'var(--theme-primary)', filter: 'drop-shadow(0 0 4px var(--theme-primary))' }} /> {th('new')}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{th('newWriteupTitle')}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {th('newWriteupDescription')}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel className="font-bold">{th('cancel')}</AlertDialogCancel>
+                <AlertDialogAction onClick={handleNewWriteUp} className="bg-foreground text-primary-foreground font-bold">{th('continue')}</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+          <Button onClick={handleSaveProgress} variant="outline" size="sm" style={headerButtonStyle}>
+            <Save className="mr-1 h-3 w-3" style={iconStyle} /> {th('save')}
+          </Button>
+          <Button onClick={toggleView} variant="outline" size="sm" style={headerButtonStyle}>
+            {currentView === 'editor' ? <Eye className="mr-1 h-3 w-3" style={iconStyle} /> : <Edit3 className="mr-1 h-3 w-3" style={iconStyle} />}
+            {currentView === 'editor' ? th('preview') : th('editor')}
+          </Button>
+          <Button onClick={handleExportMd} variant="outline" size="sm" style={headerButtonStyle}>
+            <FileText className="mr-1 h-3 w-3" style={iconStyle} /> {th('exportMD')}
+          </Button>
+          <PdfExportModal />
+          <Button onClick={() => setIsApiKeyModalOpen(true)} variant="outline" size="sm" title={tai('configureApiKeyButton')} style={headerButtonStyle}>
+            <KeyRound className="mr-1 h-3 w-3" style={iconStyle} /> {th('configureApiKey')}
+          </Button>
+          <Button onClick={() => setIsAboutOpen(true)} variant="outline" size="sm" title={t('about.title')} style={headerButtonStyle}>
+            <Info className="mr-1 h-3 w-3" style={iconStyle} /> {t('about.title')}
+          </Button>
+          <ThemeSwitcher />
+          <Button onClick={() => setIsLibraryOpen(true)} variant="outline" size="sm" style={headerButtonStyle}>
+            <BookOpen className="mr-1 h-3 w-3" style={iconStyle} /> {th('library')}
+          </Button>
+          <Button onClick={() => setIsTemplatesOpen(true)} variant="outline" size="sm" style={headerButtonStyle}>
+            <FileCode className="mr-1 h-3 w-3" style={iconStyle} /> {th('templates')}
+          </Button>
+          <Button onClick={() => setIsPortfolioOpen(true)} variant="outline" size="sm" style={headerButtonStyle}>
+            <Briefcase className="mr-1 h-3 w-3" style={iconStyle} /> {tPortfolio('title')}
+          </Button>
+        </div>
+        <div className="flex flex-wrap gap-x-2 gap-y-1 mt-0">
+          {/* Fila inferior: English, Importar JSON, Importar MD, Backup JSON, Donar, Ayuda y Preguntas Frecuentes */}
+          <Button onClick={handleLocaleChange} variant="outline" size="sm" title={th('toggleLanguage')} style={headerButtonStyle}>
+            <Languages className="mr-1 h-3 w-3" style={iconStyle} />
+            {currentLocale === 'de' ? th('switchToEnglish') : th('switchToGerman')}
+          </Button>
+          <label htmlFor="import-json-input-header" className="mb-0">
+            <Button variant="outline" size="sm" asChild style={headerButtonStyle}>
+              <span><Upload className="mr-1 h-3 w-3" style={iconStyle} /> {th('importJSON')}</span>
+            </Button>
+          </label>
+          <input id="import-json-input-header" type="file" accept=".json" onChange={handleImportJson} className="hidden" />
+          <label htmlFor="import-md-input-header" className="mb-0">
+            <Button variant="outline" size="sm" asChild style={headerButtonStyle}>
+              <span><FileArchive className="mr-1 h-3 w-3" style={iconStyle} /> {th('importMD')}</span>
+            </Button>
+          </label>
+          <input id="import-md-input-header" type="file" accept=".md,.txt,text/markdown" onChange={handleImportMdFile} className="hidden" />
+          <Button onClick={handleExportJsonBackup} variant="outline" size="sm" style={headerButtonStyle}>
+            <Download className="mr-1 h-3 w-3" style={iconStyle} /> {th('backup')}
+          </Button>
+          <Button onClick={() => setIsHelpOpen(true)} variant="outline" size="sm" title={t('help.title')} style={headerButtonStyle}>
+            <HelpCircle className="mr-1 h-3 w-3" style={iconStyle} /> {t('help.title')}
+          </Button>
+        </div>
+      </div>
+      <AboutModal isOpen={isAboutOpen} onClose={() => setIsAboutOpen(false)} />
+      <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
+      <PortfolioModal isOpen={isPortfolioOpen} onClose={() => setIsPortfolioOpen(false)} />
+      {isLibraryOpen && <WriteupLibrary onClose={() => setIsLibraryOpen(false)} />}
+      {isTemplatesOpen && <TemplatesPanel onClose={() => setIsTemplatesOpen(false)} />}
+      {isApiKeyModalOpen && (
+        <ApiKeyConfigModal
+          onSave={handleSaveApiKey}
+          onCancel={() => setIsApiKeyModalOpen(false)}
+        />
+      )}
+      <AlertDialog open={showImportDialog} onOpenChange={setShowImportDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tImportDialog('title')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              <span dangerouslySetInnerHTML={{ __html: tImportDialog('description') }} />
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => { setShowImportDialog(false); setPendingImport(null); setPendingImportType(null); }}>{tImportDialog('cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => handleImportDialogAction('merge')}>{tImportDialog('addButton')}</AlertDialogAction>
+            <AlertDialogAction onClick={() => handleImportDialogAction('replace')}>{tImportDialog('replaceButton')}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={showLangDialog} onOpenChange={setShowLangDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tLangDialog('title')}</AlertDialogTitle>
+            <AlertDialogDescription>{tLangDialog('description')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={cancelLocaleChange}>{tLangDialog('cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmLocaleChange}>{tLangDialog('continue')}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </header>
+  );
+};
+
+const StructureAndAddSectionsPanel: React.FC = () => {
+  const { state, dispatch } = useWriteUp();
+  const { writeUp, activeSectionId } = state;
+  const tsp = useScopedI18n('structurePanel');
+  const tst = useScopedI18n('sectionTypes');
+  const t = useI18n();
+
+  const handleAddSection = (type: SectionType) => {
+    const tempSection = createDefaultSection(type, undefined, t);
+    dispatch({ type: 'SET_EDITING_SUGGESTED_SECTION', payload: { ...tempSection, isTemplate: true } });
+  };
+
+  const handleSelectSection = (id: string) => {
+    dispatch({ type: 'SET_ACTIVE_SECTION', payload: id });
+  };
+
+  const handleDeleteSection = (id: string) => {
+    dispatch({ type: 'DELETE_SECTION', payload: id });
+  };
+  
+  const userSections = writeUp.sections.filter(s => !s.isTemplate);
+  const templateSections = writeUp.sections.filter(s => s.isTemplate);
+
+  // Drag & Drop handler
+  const handleDragEnd = (result: any) => {
+    if (!result.destination) return;
+    const reordered = Array.from(userSections);
+    const [removed] = reordered.splice(result.source.index, 1);
+    reordered.splice(result.destination.index, 0, removed);
+    // Mantén las plantillas sugeridas al final
+    dispatch({ type: 'REORDER_SECTIONS', payload: [...reordered, ...templateSections] });
+  };
+
+  return (
+    <div className="p-2 space-y-1 h-full flex flex-col rounded-lg shadow-md border-r-4" style={{ borderColor: 'var(--theme-border)', backgroundColor: 'var(--theme-bg)' }}>
+      <Accordion type="multiple" defaultValue={['structure-panel', 'suggested-sections-panel', 'add-section-panel']} className="w-full">
+        {/* Estructura Real */}
+        <AccordionItem value="structure-panel">
+          <AccordionTrigger className="py-1 hover:no-underline">
+            <h3 className="text-sm sm:text-base font-bold text-foreground">
+              <span>{tsp('structure')}&nbsp;&gt;</span><span className="blinking-cursor">_</span>
+            </h3>
+          </AccordionTrigger>
+          <AccordionContent className="pt-1 pb-1">
+            <ScrollArea className="h-[calc(40vh-90px)] min-h-[200px] pr-1">
+              <div className="flex flex-col gap-1 pb-1">
+                {/* DRAG & DROP: Secciones de usuario */}
+                <DragDropContext onDragEnd={handleDragEnd}>
+                  <Droppable droppableId="userSections-droppable" direction="vertical">
+                    {(provided) => (
+                      <div {...provided.droppableProps} ref={provided.innerRef} style={{ width: '100%' }}>
+                        {userSections.map((section, index) => {
+                          const Icon = getSectionItemIcon(section.type, section.title);
+                          const isI18nKey = section.title?.startsWith('defaultSections.') || section.title?.startsWith('sectionTypes.');
+                          const displayTitle = isI18nKey ? t(section.title as any) : section.title;
+                          const description = section.type ? tst(`${section.type}.description` as any) : '';
+                          return (
+                            <Draggable key={section.id} draggableId={section.id} index={index}>
+                              {(provided, snapshot) => (
+                                <div
+                                  ref={provided.innerRef}
+                                  {...provided.draggableProps}
+                                  {...provided.dragHandleProps}
+                                  style={{
+                                    ...provided.draggableProps.style,
+                                    background: snapshot.isDragging ? '#003300' : undefined,
+                                    width: '100%',
+                                    minWidth: 0,
+                                    margin: 0,
+                                    boxSizing: 'border-box',
+                                  }}
+                                >
+                                  <SectionItemCard
+                                    section={section}
+                                    icon={<Icon className="mr-2 h-5 w-5 mt-0.5 flex-shrink-0 text-foreground" />}
+                                    isActive={section.id === activeSectionId}
+                                    onSelect={() => handleSelectSection(section.id)}
+                                    onDelete={() => handleDeleteSection(section.id)}
+                                    className=""
+                                  />
+                                </div>
+                              )}
+                            </Draggable>
+                          );
+                        })}
+                        {provided.placeholder}
+                      </div>
+                    )}
+                  </Droppable>
+                </DragDropContext>
+                {/* FIN DRAG & DROP */}
+
+                {/* CÓDIGO ANTERIOR (sin drag & drop) - dejar comentado por si hay que volver atrás */}
+                {false && userSections.length > 0 ? (
+                  userSections.map((section) => {
+                    const Icon = getSectionItemIcon(section.type, section.title);
+                    const isI18nKey = section.title?.startsWith('defaultSections.') || section.title?.startsWith('sectionTypes.');
+                    const displayTitle = isI18nKey ? t(section.title as any) : section.title;
+                    const description = section.type ? tst(`${section.type}.description` as any) : '';
+                    return (
+                      <SectionItemCard
+                        key={section.id}
+                        section={section}
+                        icon={<Icon className="mr-2 h-5 w-5 mt-0.5 flex-shrink-0 text-foreground" />}
+                        isActive={section.id === activeSectionId}
+                        onSelect={() => handleSelectSection(section.id)}
+                        onDelete={() => handleDeleteSection(section.id)}
+                        className=""
+                      />
+                    );
+                  })
+                ) : (
+                  <p className="text-center text-muted-foreground py-4">{tsp('noSectionsYet')}</p>
+                )}
+                {/* FIN CÓDIGO ANTERIOR */}
+              </div>
+            </ScrollArea>
+          </AccordionContent>
+        </AccordionItem>
+
+        {/* Secciones Sugeridas */}
+        <AccordionItem value="suggested-sections-panel">
+          <AccordionTrigger className="py-1 hover:no-underline">
+            <h3 className="text-sm sm:text-base font-bold text-foreground">
+              <span>{tsp('suggestedSections')}&nbsp;&gt;</span><span className="blinking-cursor">_</span>
+            </h3>
+          </AccordionTrigger>
+          <AccordionContent className="pt-1 pb-1">
+            <ScrollArea className="h-[calc(30vh-90px)] min-h-[140px] pr-1">
+              <div className="flex flex-col gap-1 pb-1">
+                {templateSections.length > 0 ? (
+                  <>
+                    {templateSections.map((section) => {
+                       const Icon = getSectionItemIcon(section.type, section.title);
+                       const displayTitle = t(section.title as any);
+                       return (
+                         <SectionItemCard
+                          key={section.id}
+                          section={{...section, title: displayTitle}}
+                          icon={<Icon size={16} className="mr-2 flex-shrink-0 text-foreground/70" />}
+                          isActive={section.id === activeSectionId}
+                          onSelect={() => {
+                            dispatch({ type: 'SET_EDITING_SUGGESTED_SECTION', payload: section });
+                          }}
+                          onDelete={() => handleDeleteSection(section.id)}
+                          className="opacity-70 hover:opacity-100 transition-opacity compact"
+                        />
+                       )
+                    })}
+                    <p className="text-xs text-center text-muted-foreground mt-2">{tsp('templateSectionsHint')}</p>
+                  </>
+                ) : (
+                  <p className="text-center text-muted-foreground py-4">No hay secciones sugeridas disponibles</p>
+                )}
+              </div>
+            </ScrollArea>
+          </AccordionContent>
+        </AccordionItem>
+        
+        {/* Añadir Nueva Sección */}
+        <AccordionItem value="add-section-panel">
+          <AccordionTrigger className="py-1 hover:no-underline">
+            <h3 className="text-sm sm:text-base font-bold text-foreground">
+              <span>{tsp('addSection')}&nbsp;&gt;</span><span className="blinking-cursor">_</span>
+            </h3>
+          </AccordionTrigger>
+          <AccordionContent className="pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+              {SECTION_TYPES_KEYS.map(stKey => {
+                const OriginalIcon = getSectionItemIcon(stKey as SectionType); 
+                const Icon = OriginalIcon || ListChecks;
+                
+                return (
+                  <Button key={stKey} variant="outline" onClick={() => handleAddSection(stKey as SectionType)} className="justify-start text-left h-auto py-1 text-foreground font-bold border-border hover:bg-accent hover:text-accent-foreground">
+                    <div className="flex items-start">
+                      <Icon className="mr-1.5 h-3.5 w-3.5 mt-0.5 flex-shrink-0 text-foreground" />
+                      <div>
+                        <span className="text-xs font-medium text-foreground">{tst(`${stKey}.label` as any)}</span>
+                        <p className="text-[10px] text-muted-foreground whitespace-normal">{tst(`${stKey}.description` as any)}</p>
+                      </div>
+                    </div>
+                  </Button>
+                );
+              })}
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+    </div>
+  );
+}
+
+export const AppLayout: React.FC = () => {
+  const { state } = useWriteUp();
+  const { currentView } = state;
+
+  return (
+    <div className="flex flex-col h-screen max-h-screen overflow-hidden bg-background border-t-4 border-b-4 border-l-4" style={{ borderColor: 'var(--theme-border)' }}>
+      <AppHeader />
+      <div className="flex flex-1 overflow-hidden">
+        <aside className="w-[320px] min-w-[300px] max-w-[340px] h-full overflow-y-auto shadow-md border-r-4" style={{ borderColor: 'var(--theme-border)', backgroundColor: 'var(--theme-bg)' }}>
+          <GeneralInfoPanel />
+        </aside>
+
+        <main className="flex-1 h-full overflow-y-auto p-0 max-w-[calc(100%-720px)]">
+          {currentView === 'editor' ? <ActiveSectionEditor /> : <WriteUpPreview />}
+        </main>
+
+        {currentView === 'editor' && (
+          <aside className="w-[400px] min-w-[380px] max-w-[450px] h-full overflow-y-auto border-l-4" style={{ borderColor: 'var(--theme-border)' }}>
+            <StructureAndAddSectionsPanel />
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+};
+    
+
+    
